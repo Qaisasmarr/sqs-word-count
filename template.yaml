@@ -1,0 +1,107 @@
+Transform: AWS::Serverless-2016-10-31
+Resources:
+  FailedJobs:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+  Jobs:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 180
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt FailedJobs.Arn
+        maxReceiveCount: 5
+  Results:
+    Type: AWS::Serverless::SimpleTable
+    Properties:
+      PrimaryKey:
+        Name: jobId
+        Type: String
+  Worker:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Runtime: java21
+      Handler: jobs.Worker::handle
+      Timeout: 30
+      MemorySize: 512
+      Environment:
+        Variables:
+          TABLE: !Ref Results
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt Results.Arn
+      Events:
+        Incoming:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt Jobs.Arn
+            BatchSize: 1
+  Gateway:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: v1
+      OpenApiVersion: 3.0.1
+      Auth:
+        DefaultAuthorizer: AWS_IAM
+      MethodSettings:
+        - ResourcePath: '/*'
+          HttpMethod: '*'
+          ThrottlingBurstLimit: 20
+          ThrottlingRateLimit: 10
+  Api:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: java21
+      CodeUri: .
+      Handler: jobs.Api::handle
+      Timeout: 25
+      MemorySize: 512
+      Environment:
+        Variables:
+          TABLE: !Ref Results
+          QUEUE_URL: !Ref Jobs
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: sqs:SendMessage
+              Resource: !GetAtt Jobs.Arn
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt Results.Arn
+      Events:
+        Submit:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Gateway
+            Path: /jobs
+            Method: post
+        Lookup:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Gateway
+            Path: /jobs/{id}
+            Method: get
+  DeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt FailedJobs.QueueName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+Outputs:
+  Endpoint:
+    Value: !Sub 'https://${Gateway}.execute-api.${AWS::Region}.${AWS::URLSuffix}/v1/jobs'
+  FailedQueue:
+    Value: !Ref FailedJobs
+  TableName:
+    Value: !Ref Results
