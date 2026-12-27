@@ -17,4 +17,9 @@ public class WordCount {
         }
         return words;
     }
+
+    /** Counts Unicode code points, including spaces, so an emoji such as U+1F600 is one character. */
+    public static int characters(String input) {
+        return input.codePointCount(0, input.length());
+    }
 }

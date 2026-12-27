@@ -23,7 +23,7 @@ python -m pip install boto3 awscrt
 python scripts/smoke.py word-queue
 ```
 
-The smoke test uses a standard commercial AWS region. It discovers the endpoint, signs requests with the current AWS credentials, submits “one two three” and expects DONE 3. Inspect Lambda logs and the failed queue if polling times out.
+The smoke test uses a standard commercial AWS region. It discovers the endpoint, signs requests with the current AWS credentials, submits “one two three” and expects `DONE words=3 chars=13`. Inspect Lambda logs and the failed queue if polling times out.
 
 ## Clean up
 

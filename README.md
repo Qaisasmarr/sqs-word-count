@@ -1,12 +1,12 @@
-# SQS word counter
+# SQS word and character counter
 
 What happens if a worker saves a result and crashes before SQS knows it finished?
 
-This Java 21 project uses a word count as a small job you can check by hand. An API Lambda puts the text on SQS. A second Lambda counts the words and writes the result to DynamoDB.
+This Java 21 project counts words and characters as a small job you can check by hand. An API Lambda puts the text on SQS. A second Lambda counts the words and characters and writes the result to DynamoDB.
 
 ## Try a job
 
-Both routes require IAM authentication. This is an example of the expected response, with the message ID shortened. The stack has not been deployed yet.
+Both routes require IAM authentication. Here's an example exchange with the message ID shortened.
 
 ```http
 POST /v1/jobs
@@ -15,9 +15,11 @@ Content-Type: text/plain
 one two three
 ```
 
-The API returns `202` and a message ID, say `a42`. Once the worker finishes, `GET /v1/jobs/a42` returns `200` with `DONE 3`.
+The API returns `202` and a message ID, say `a42`. Once the worker finishes, `GET /v1/jobs/a42` returns `200` with `DONE words=3 chars=13`. Characters are Unicode code points and include spaces.
 
 Only finished jobs have a row in DynamoDB. A lookup returns `404` while the worker is busy, for an unknown ID, or if the job failed. The [test client](scripts/smoke.py) polls with a limit so it won't wait forever.
+
+The first version, which counted words only, was deployed to `us-east-2` and passed the smoke test on 27 December 2026.
 
 ## If the same message arrives twice
 
@@ -27,7 +29,7 @@ The [worker](src/main/java/jobs/Worker.java) uses the SQS message ID as the tabl
 attribute_not_exists(jobId)
 ```
 
-A retry can count the words again. If the first write succeeded, DynamoDB rejects the second write and the worker treats the job as complete. Other database errors propagate so the job can be retried. After five unsuccessful receives, SQS can move the message to a dead-letter queue.
+A retry can do the counting again. If the first write succeeded, DynamoDB rejects the second write and the worker treats the job as complete. Other database errors propagate so the job can be retried. After five unsuccessful receives, SQS can move the message to a dead-letter queue.
 
 Submitting the same text twice is different. Each POST gets its own message ID, so both results are saved.
 

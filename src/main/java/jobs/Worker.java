@@ -24,15 +24,16 @@ public class Worker {
         for (var record : event.get("Records")) {
             String id = (String) record.get("messageId");
             String text = (String) record.get("body");
-            save(id, WordCount.count(text));
+            save(id, WordCount.count(text), WordCount.characters(text));
         }
     }
 
-    private void save(String id, int words) {
+    private void save(String id, int words, int chars) {
         var request = PutItemRequest.builder()
                 .tableName(table)
                 .item(Map.of("jobId", AttributeValue.fromS(id),
-                             "words", AttributeValue.fromN(Integer.toString(words))))
+                             "words", AttributeValue.fromN(Integer.toString(words)),
+                             "chars", AttributeValue.fromN(Integer.toString(chars))))
                 .conditionExpression("attribute_not_exists(jobId)")
                 .build();
         try {

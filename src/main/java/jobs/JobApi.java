@@ -5,9 +5,16 @@ import java.util.Base64;
 import java.util.Map;
 
 public class JobApi {
+    /** chars is null for rows saved before character counts were added. */
+    record Result(int words, Integer chars) {
+        String text() {
+            return "DONE words=" + words + (chars == null ? "" : " chars=" + chars);
+        }
+    }
+
     interface Backend {
         String enqueue(String text);
-        Integer lookup(String id);
+        Result lookup(String id);
     }
 
     static Map<String, Object> reply(int status, String body) {
@@ -34,8 +41,8 @@ public class JobApi {
         if ("GET".equals(event.get("httpMethod"))
                 && event.get("pathParameters") instanceof Map<?, ?> params
                 && params.get("id") instanceof String id) {
-            Integer words = backend.lookup(id);
-            return words == null ? reply(404, "No result yet") : reply(200, "DONE " + words);
+            Result result = backend.lookup(id);
+            return result == null ? reply(404, "No result yet") : reply(200, result.text());
         }
         return reply(404, "Unknown route");
     }

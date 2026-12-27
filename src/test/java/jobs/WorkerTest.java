@@ -33,6 +33,7 @@ class WorkerTest {
             assertEquals("results", write.tableName());
             assertEquals("a42", write.item().get("jobId").s());
             assertEquals("3", write.item().get("words").n());
+            assertEquals("13", write.item().get("chars").n());
             assertEquals("attribute_not_exists(jobId)", write.conditionExpression());
         }
     }

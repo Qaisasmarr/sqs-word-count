@@ -38,7 +38,7 @@ for _ in range(60):
             raise
         time.sleep(1)
         continue
-    if (code, body) != (200, "DONE 3"):
+    if (code, body) != (200, "DONE words=3 chars=13"):
         raise RuntimeError((code, body))
     print(body)
     break

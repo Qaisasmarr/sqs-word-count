@@ -18,9 +18,12 @@ public class Api implements JobApi.Backend {
                 .messageBody(text)).messageId();
     }
 
-    public Integer lookup(String id) {
+    public JobApi.Result lookup(String id) {
         var item = db.getItem(r -> r.tableName(System.getenv("TABLE"))
                 .key(Map.of("jobId", AttributeValue.fromS(id))).consistentRead(true)).item();
-        return item.isEmpty() ? null : Integer.valueOf(item.get("words").n());
+        if (item.isEmpty()) return null;
+        var chars = item.get("chars");
+        return new JobApi.Result(Integer.parseInt(item.get("words").n()),
+                chars == null ? null : Integer.valueOf(chars.n()));
     }
 }
