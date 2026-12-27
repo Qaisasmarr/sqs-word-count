@@ -17,7 +17,7 @@ one two three
 
 The API returns `202` and a message ID, say `a42`. Once the worker finishes, `GET /v1/jobs/a42` returns `200` with `DONE words=3 chars=13`. Characters are Unicode code points and include spaces.
 
-Only finished jobs have a row in DynamoDB. A lookup returns `404` while the worker is busy, for an unknown ID, or if the job failed. The [test client](scripts/smoke.py) polls with a limit so it won't wait forever.
+Only finished jobs have a row in DynamoDB. A lookup returns `404` while the worker is busy, for an unknown ID, or if the job failed. A blank or invalid ID (including a key longer than 2048 UTF-8 bytes) returns `400` before querying DynamoDB. The [test client](scripts/smoke.py) polls with a limit so it won't wait forever.
 
 ## AWS deployment
 
@@ -45,4 +45,4 @@ Submitting the same text twice is different. Each POST gets its own message ID, 
 - `mvn test` checks the worker against a mocked DynamoDB client. Neither command needs AWS credentials.
 - [Deploy and run the smoke test](docs/deploy.md) to check the full path on AWS. The guide includes cleanup commands.
 
-The API accepts up to 64 KiB of UTF-8 text. All authorized readers share the same table. Use sample data.
+The API accepts up to 64 KiB of UTF-8 text (`413` above the limit). Invalid base64 and malformed UTF-8 are rejected with `400`, rather than silently changing submitted text. All authorized readers share the same table. Use sample data.
