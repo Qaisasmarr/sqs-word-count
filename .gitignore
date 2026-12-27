@@ -1,0 +1,10 @@
+out/
+target/
+.aws-sam/
+samconfig.toml
+.env*
+.venv/
+__pycache__/
+*.class
+.idea/
+.DS_Store
