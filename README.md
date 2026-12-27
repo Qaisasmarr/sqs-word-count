@@ -19,7 +19,13 @@ The API returns `202` and a message ID, say `a42`. Once the worker finishes, `GE
 
 Only finished jobs have a row in DynamoDB. A lookup returns `404` while the worker is busy, for an unknown ID, or if the job failed. The [test client](scripts/smoke.py) polls with a limit so it won't wait forever.
 
-The first version, which counted words only, was deployed to `us-east-2` and passed the smoke test on 27 December 2026.
+## AWS deployment
+
+Deployed to `us-east-2` (Ohio) on 27 December 2026. The signed smoke test passed for both word and character counts, and the result was confirmed in DynamoDB.
+
+![Successful AWS smoke test showing DONE words=3 chars=13](docs/evidence/smoke-test.webp)
+
+See the [deployment record](docs/aws-deployment.md) for the DynamoDB result and CloudFormation screenshots.
 
 ## If the same message arrives twice
 
