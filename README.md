@@ -1,2 +1,40 @@
-# sqs-word-count
-Async word counting with Java 21, SQS, Lambda and DynamoDB.
+# SQS word counter
+
+What happens if a worker saves a result and crashes before SQS knows it finished?
+
+This Java 21 project uses a word count as a small job you can check by hand. An API Lambda puts the text on SQS. A second Lambda counts the words and writes the result to DynamoDB.
+
+## Try a job
+
+Both routes require IAM authentication. This is an example of the expected response, with the message ID shortened. The stack has not been deployed yet.
+
+```http
+POST /v1/jobs
+Content-Type: text/plain
+
+one two three
+```
+
+The API returns `202` and a message ID, say `a42`. Once the worker finishes, `GET /v1/jobs/a42` returns `200` with `DONE 3`.
+
+Only finished jobs have a row in DynamoDB. A lookup returns `404` while the worker is busy, for an unknown ID, or if the job failed. The [test client](scripts/smoke.py) polls with a limit so it won't wait forever.
+
+## If the same message arrives twice
+
+The [worker](src/main/java/jobs/Worker.java) uses the SQS message ID as the table key. Each write has one condition:
+
+```
+attribute_not_exists(jobId)
+```
+
+A retry can count the words again. If the first write succeeded, DynamoDB rejects the second write and the worker treats the job as complete. Other database errors propagate so the job can be retried. After five unsuccessful receives, SQS can move the message to a dead-letter queue.
+
+Submitting the same text twice is different. Each POST gets its own message ID, so both results are saved.
+
+## Run it
+
+- `sh scripts/check.sh` checks the API and word counter with JDK 21.
+- `mvn test` checks the worker against a mocked DynamoDB client. Neither command needs AWS credentials.
+- [Deploy and run the smoke test](docs/deploy.md) to check the full path on AWS. The guide includes cleanup commands.
+
+The API accepts up to 64 KiB of UTF-8 text. All authorized readers share the same table. Use sample data.
