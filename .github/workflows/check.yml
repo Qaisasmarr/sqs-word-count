@@ -14,8 +14,15 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: aws-actions/setup-sam@v2
       - run: sh scripts/check.sh
+      - name: Check queue and alarm settings
+        run: |
+          python -m pip install PyYAML==6.0.3
+          python scripts/check_queue.py
       - run: mvn -B verify
       - run: sam validate --lint
       - run: sam build

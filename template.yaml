@@ -87,6 +87,7 @@ Resources:
   DeadLetterAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
+      AlarmDescription: Inspect Worker logs and the failed-job queue before redriving messages.
       Namespace: AWS/SQS
       MetricName: ApproximateNumberOfMessagesVisible
       Dimensions:
@@ -103,5 +104,8 @@ Outputs:
     Value: !Sub 'https://${Gateway}.execute-api.${AWS::Region}.${AWS::URLSuffix}/v1/jobs'
   FailedQueue:
     Value: !Ref FailedJobs
+  DeadLetterAlarmName:
+    Description: CloudWatch alarm for jobs sent to the dead-letter queue
+    Value: !Ref DeadLetterAlarm
   TableName:
     Value: !Ref Results

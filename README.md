@@ -39,10 +39,19 @@ A retry can do the counting again. If the first write succeeded, DynamoDB reject
 
 Submitting the same text twice is different. Each POST gets its own message ID, so both results are saved.
 
+## Retry settings
+
+The worker handles one message per invocation, so a failed write retries only that job. Its timeout is 30 seconds and the queue visibility timeout is 180 seconds ([six times the worker timeout](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html), to leave time for retries). The failed-job queue retains messages for 14 days, longer than the job queue's default four days, because the original enqueue time is preserved.
+
+The CloudWatch alarm watches for visible messages in the failed-job queue. On the next deployment, the `DeadLetterAlarmName` stack output will make it easier to find the alarm. It changes alarm state but does not send an email or other notification. Check the worker logs and the failed-job queue, and fix the failure before redriving a message. A failed job still returns `404` on lookup.
+
+One limitation: [SQS assigns a new message ID when redriving from a dead-letter queue](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-configure-dead-letter-queue-redrive.html). Since the job's key is its SQS message ID, a successful redrive writes under a new ID rather than recovering the original lookup. An application-generated job ID carried in each message would be needed to preserve the original ID across a redrive.
+
 ## Run it
 
 - `sh scripts/check.sh` checks the API and word counter with JDK 21.
 - `mvn test` checks the worker against a mocked DynamoDB client. Neither command needs AWS credentials.
+- `python scripts/check_queue.py` checks the retry, dead-letter queue and alarm configuration locally. Install PyYAML in a Python virtual environment first (`python -m pip install PyYAML==6.0.3`).
 - [Deploy and run the smoke test](docs/deploy.md) to check the full path on AWS. The guide includes cleanup commands.
 
 The API accepts up to 64 KiB of UTF-8 text (`413` above the limit). Invalid base64 and malformed UTF-8 are rejected with `400`, rather than silently changing submitted text. All authorized readers share the same table. Use sample data.
