@@ -49,9 +49,15 @@ One limitation: [SQS assigns a new message ID when redriving from a dead-letter 
 
 ## Run it
 
-- `sh scripts/check.sh` checks the API and word counter with JDK 21.
+- `sh scripts/check.sh` checks the API, word counter and concurrent jobs with JDK 21.
 - `mvn test` checks the worker against a mocked DynamoDB client. Neither command needs AWS credentials.
 - `python scripts/check_queue.py` checks the retry, dead-letter queue and alarm configuration locally. Install PyYAML in a Python virtual environment first (`python -m pip install PyYAML==6.0.3`).
 - [Deploy and run the smoke test](docs/deploy.md) to check the full path on AWS. The guide includes cleanup commands.
 
 The API accepts up to 64 KiB of UTF-8 text (`413` above the limit). Invalid base64 and malformed UTF-8 are rejected with `400`, rather than silently changing submitted text. All authorized readers share the same table. Use sample data.
+
+### Local concurrency check
+
+The Java check submits 128 jobs with eight client threads while four workers process them from an in-memory queue. It mixes plain and base64-encoded Unicode text, including repeated submissions of the same text. Every submission must get a distinct ID; lookups must report either a pending job or its own exact word and character counts, and all jobs must finish.
+
+It exercises the real `JobApi` and `WordCount` code with an in-memory backend. It does not run the AWS SDK handlers, test live SQS/DynamoDB behavior or measure AWS throughput. The mocked worker tests and the historical deployment smoke test cover separate parts of the system.
